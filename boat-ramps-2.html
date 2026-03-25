@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LaunchPoint – SWFL Boat Ramps</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0d1b2a;
+      --panel: #1a2d42;
+      --panel2: #1f3550;
+      --accent: #0ea5e9;
+      --accent2: #38bdf8;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --orange: #f97316;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #2d4a6a;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Auth Screen ── */
+    #authScreen {
+      position: fixed; inset: 0;
+      background: linear-gradient(135deg, #0a1628 0%, #0d1b2a 50%, #0a1e35 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+    .auth-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.5);
+    }
+    .auth-logo {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .auth-logo .icon { font-size: 3rem; display: block; margin-bottom: 8px; }
+    .auth-logo h1 { font-size: 1.7rem; font-weight: 800; letter-spacing: .02em; }
+    .auth-logo p { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+
+    .auth-tabs {
+      display: flex;
+      background: var(--panel2);
+      border-radius: 10px;
+      padding: 3px;
+      margin-bottom: 24px;
+    }
+    .auth-tab {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      border-radius: 8px;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .2s;
+      border: none;
+      background: transparent;
+    }
+    .auth-tab.active { background: var(--accent); color: #fff; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: .78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .form-group input {
+      width: 100%;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 14px;
+      color: var(--text);
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .form-group input:focus { border-color: var(--accent); }
+    .form-group input::placeholder { color: var(--muted); }
+
+    .auth-btn {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 13px;
+      font-size: .95rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: background .2s;
+    }
+    .auth-btn:hover { background: var(--accent2); }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 18px 0;
+      font-size: .75rem;
+      color: var(--muted);
+    }
+    .auth-divider::before, .auth-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .social-btns { display: flex; gap: 10px; }
+    .social-btn {
+      flex: 1;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      color: var(--text);
+      font-size: .82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color .2s;
+    }
+    .social-btn:hover { border-color: var(--accent); }
+
+    .auth-error {
+      background: rgba(239,68,68,.15);
+      border: 1px solid rgba(239,68,68,.4);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: .8rem;
+      color: #fca5a5;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .auth-error.show { display: block; }
+
+    /* ── Main App ── */
+    #appScreen { display: none; flex-direction: column; height: 100dvh; }
+    #appScreen.show { display: flex; }
+
+    /* ── Top Header ── */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 100;
+    }
+    header .logo { font-size: 22px; }
+    header h1 { font-size: 1.05rem; font-weight: 700; }
+    header small { display: block; color: var(--muted); font-size: .7rem; }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+    .icon-btn {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: border-color .2s;
+      position: relative;
+      color: var(--text);
+    }
+    .icon-btn:hover { border-color: var(--accent); }
+    .badge {
+      position: absolute;
+      top: -4px; right: -4px;
+      background: var(--red);
+      color: #fff;
+      font-size: .55rem;
+      font-weight: 700;
+      border-radius: 50%;
+      width: 14px; height: 14px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .avatar-btn {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color .2s;
+      color: #fff;
+    }
+    .avatar-btn:hover { border-color: var(--accent); }
+
+    /* ── Tab Bar ── */
+    .tab-bar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-shrink: 0;
+    }
+    .tab {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 4px;
+      cursor: pointer;
+      font-size: .67rem;
+      color: var(--muted);
+      gap: 3px;
+      border-bottom: 2px solid transparent;
+      transition: all .15s;
+    }
+    .tab .tab-icon { font-size: 1.15rem; }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* ── Tab Content ── */
+    .tab-content { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+    .tab-content.active { display: flex; }
+
+    /* ──────────────────────────────────────── */
+    /* MAP TAB                                  */
+    /* ──────────────────────────────────────── */
+    #mapTab { flex-direction: row; }
+
+    .sidebar {
+      width: 360px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .sidebar-toolbar {
+      padding: 10px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-btn {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 20px;
+      padding: 4px 11px;
+      font-size: .75rem;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .sort-select {
+      margin-left: auto;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: .75rem;
+      cursor: pointer;
+      outline: none;
+    }
+    .search-bar {
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .search-bar input {
+      width: 100%;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      color: var(--text);
+      font-size: .82rem;
+      outline: none;
+    }
+    .search-bar input:focus { border-color: var(--accent); }
+    .search-bar input::placeholder { color: var(--muted); }
+
+    .ramp-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .ramp-list::-webkit-scrollbar { width: 4px; }
+    .ramp-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Ramp Card ── */
+    .ramp-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+      cursor: pointer;
+      transition: border-color .2s, box-shadow .2s;
+      position: relative;
+    }
+    .ramp-card:hover, .ramp-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .ramp-card.selected { background: #162d44; }
+    .ramp-card.favorited::after {
+      content: '★';
+      position: absolute;
+      top: 10px; right: 12px;
+      color: var(--yellow);
+      font-size: .85rem;
+    }
+
+    .card-top { display: flex; align-items: flex-start; gap: 9px; }
+    .status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 4px;
+    }
+    .status-dot.open   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.busy   { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+    .status-dot.vbusy  { background: var(--orange); box-shadow: 0 0 6px var(--orange); }
+    .status-dot.closed { background: var(--red); }
+
+    .card-name { font-size: .9rem; font-weight: 600; flex: 1; padding-right: 18px; }
+    .card-body { font-size: .74rem; color: var(--muted); margin-top: 2px; }
+    .distance-badge { font-size: .72rem; font-weight: 700; color: var(--accent2); white-space: nowrap; }
+
+    .card-stats { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+    .stat-chip {
+      background: var(--panel2);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: .7rem;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .stat-chip span { color: var(--muted); }
+
+    .wait-bar-wrap { margin-top: 8px; }
+    .wait-bar-label { display: flex; justify-content: space-between; font-size: .68rem; color: var(--muted); margin-bottom: 3px; }
+    .wait-bar { height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
+    .wait-bar-fill { height: 100%; border-radius: 2px; transition: width .5s ease; }
+    .fill-green  { background: var(--green); }
+    .fill-yellow { background: var(--yellow); }
+    .fill-orange { background: var(--orange); }
+    .fill-red    { background: var(--red); }
+
+    /* ── Map ── */
+    #map { flex: 1; z-index: 0; }
+
+    .detail-overlay {
+      position: absolute;
+      top: 0; right: 0; bottom: 0;
+      width: 300px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      z-index: 1000;
+      overflow-y: auto;
+      transform: translateX(100%);
+      transition: transform .3s ease;
+    }
+    .detail-overlay.open { transform: translateX(0); }
+    .detail-close {
+      position: sticky; top: 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 13px;
+      cursor: pointer;
+      font-size: .8rem;
+      color: var(--muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .detail-close:hover { color: var(--text); }
+    .detail-body { padding: 14px; }
+    .detail-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 3px; }
+    .detail-address { color: var(--muted); font-size: .78rem; margin-bottom: 12px; }
+    .detail-section { margin-bottom: 14px; }
+    .detail-section h3 { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 7px; }
+    .info-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: .8rem; }
+    .info-row:last-child { border-bottom: none; }
+    .info-val { font-weight: 600; }
+    .info-val.green  { color: var(--green); }
+    .info-val.yellow { color: var(--yellow); }
+    .info-val.orange { color: var(--orange); }
+    .info-val.red    { color: var(--red); }
+    .amenity-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .amenity-tag { background: var(--panel2); border-radius: 5px; padding: 3px 7px; font-size: .7rem; }
+    .directions-btn {
+      width: 100%; background: var(--accent); color: #fff;
+      border: none; border-radius: 9px; padding: 9px;
+      font-size: .85rem; font-weight: 600; cursor: pointer; margin-top: 4px;
+    }
+    .directions-btn:hover { background: var(--accent2); }
+    .fav-btn {
+      width: 100%; background: var(--panel2);
+      border: 1px solid var(--border); color: var(--text);
+      border-radius: 9px; padding: 8px;
+      font-size: .82rem; font-weight: 600; cursor: pointer; margin-top: 6px;
+      transition: all .2s;
+    }
+    .fav-btn:hover, .fav-btn.active { border-color: var(--yellow); color: var(--yellow); }
+
+    .legend {
+      position: absolute; bottom: 20px; left: 12px;
+      z-index: 900;
+      background: rgba(26,45,66,.92);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: .69rem;
+      backdrop-filter: blur(6px);
+    }
+    .legend-title { color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    .legend-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .legend-row:last-child { margin-bottom: 0; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ──────────────────────────────────────── */
+    /* LIST TAB                                 */
+    /* ──────────────────────────────────────── */
+    #listTab { overflow-y: auto; }
+    .list-header {
+      padding: 14px 16px 8px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .list-header h2 { font-size: 1rem; font-weight: 700; }
+    .list-header small { color: var(--muted); font-size: .75rem; }
+    .list-grid {
+      padding: 0 12px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+    }
+    .list-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+    .list-card:hover { border-color: var(--accent); }
+    .list-card .status-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+    }
+    .status-pill {
+      font-size: .68rem; font-weight: 700;
+      border-radius: 20px;
+      padding: 2px 8px;
+    }
+    .status-pill.open   { background: rgba(34,197,94,.15); color: var(--green); }
+    .status-pill.busy   { background: rgba(245,158,11,.15); color: var(--yellow); }
+    .status-pill.vbusy  { background: rgba(249,115,22,.15); color: var(--orange); }
+    .status-pill.closed { background: rgba(239,68,68,.15); color: var(--red); }
+    .list-card h3 { font-size: .9rem; font-weight: 600; margin-bottom: 3px; }
+    .list-card .sub { font-size: .74rem; color: var(--muted); margin-bottom: 10px; }
+    .wait-big { font-size: 1.4rem; font-weight: 800; }
+    .wait-big span { font-size: .72rem; font-weight: 400; color: var(--muted); margin-left: 2px; }
+    .list-card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: .72rem; color: var(--muted); }
+
+    /* ──────────────────────────────────────── */
+    /* FAVORITES TAB                            */
+    /* ──────────────────────────────────────── */
+    #favsTab { overflow-y: auto; padding: 16px; }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty-state .icon { font-size: 3rem; display: block; margin-bottom: 12px; }
+    .empty-state h3 { font-size: 1rem; margin-bottom: 6px; color: var(--text); }
+    .empty-state p { font-size: .82rem; }
+
+    /* ──────────────────────────────────────── */
+    /* NOTIFICATIONS TAB                        */
+    /* ──────────────────────────────────────── */
+    #notifsTab { overflow-y: auto; }
+    .notif-item {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      transition: background .15s;
+      cursor: pointer;
+    }
+    .notif-item:hover { background: var(--panel); }
+    .notif-item.unread { background: rgba(14,165,233,.05); }
+    .notif-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 1px; }
+    .notif-body { flex: 1; }
+    .notif-title { font-size: .85rem; font-weight: 600; margin-bottom: 2px; }
+    .notif-desc { font-size: .77rem; color: var(--muted); }
+    .notif-time { font-size: .7rem; color: var(--muted); white-space: nowrap; margin-top: 2px; }
+    .notif-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; margin-top: 6px; }
+
+    /* ──────────────────────────────────────── */
+    /* PROFILE TAB                              */
+    /* ──────────────────────────────────────── */
+    #profileTab { overflow-y: auto; padding: 20px 16px; }
+    .profile-hero {
+      display: flex; align-items: center; gap: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .profile-avatar {
+      width: 60px; height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; font-weight: 700; color: #fff;
+      flex-shrink: 0;
+    }
+    .profile-info h2 { font-size: 1.1rem; font-weight: 700; }
+    .profile-info p { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+    .profile-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 10px; margin-top: 12px;
+    }
+    .profile-stat { text-align: center; }
+    .profile-stat .val { font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+    .profile-stat .lbl { font-size: .68rem; color: var(--muted); margin-top: 1px; }
+
+    .settings-section { margin-bottom: 20px; }
+    .settings-section h3 { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 10px; padding: 0 2px; }
+    .settings-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+    .settings-item:hover { border-color: var(--accent); }
+    .settings-item-left { display: flex; align-items: center; gap: 10px; }
+    .settings-item-icon { font-size: 1.1rem; }
+    .settings-item-label { font-size: .87rem; font-weight: 500; }
+    .settings-item-sub { font-size: .72rem; color: var(--muted); margin-top: 1px; }
+    .settings-arrow { color: var(--muted); font-size: .8rem; }
+    .toggle {
+      width: 38px; height: 20px;
+      background: var(--border);
+      border-radius: 10px;
+      position: relative;
+      cursor: pointer;
+      transition: background .2s;
+      flex-shrink: 0;
+      border: none;
+    }
+    .toggle.on { background: var(--accent); }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 16px; height: 16px;
+      background: #fff;
+      border-radius: 50%;
+      transition: left .2s;
+    }
+    .toggle.on::after { left: 20px; }
+
+    .logout-btn {
+      width: 100%;
+      background: rgba(239,68,68,.12);
+      border: 1px solid rgba(239,68,68,.3);
+      color: #fca5a5;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .logout-btn:hover { background: rgba(239,68,68,.2); border-color: var(--red); }
+
+    /* ── Dropdowns / Modals ── */
+    .dropdown {
+      position: absolute;
+      top: 55px; right: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      min-width: 220px;
+      z-index: 500;
+      box-shadow: 0 8px 30px rgba(0,0,0,.4);
+      display: none;
+    }
+    .dropdown.show { display: block; }
+    .dropdown-item {
+      padding: 11px 14px;
+      display: flex; align-items: center; gap: 10px;
+      font-size: .85rem;
+      cursor: pointer;
+      transition: background .15s;
+      border-bottom: 1px solid var(--border);
+    }
+    .dropdown-item:last-child { border-bottom: none; }
+    .dropdown-item:hover { background: var(--panel2); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 70px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e3550;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: .82rem;
+      z-index: 9000;
+      opacity: 0;
+      transition: all .3s;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .last-updated { font-size: .68rem; color: var(--muted); }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      #mapTab { flex-direction: column; }
+      .sidebar { width: 100%; height: 45%; border-right: none; border-bottom: 1px solid var(--border); }
+      #map { min-height: 0; }
+      .detail-overlay { width: 100%; }
+      .list-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- AUTH SCREEN                                 -->
+<!-- ═══════════════════════════════════════════ -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <span class="icon">⚓</span>
+      <h1>LaunchPoint</h1>
+      <p>SWFL Boat Ramp Status &amp; Wait Times</p>
+    </div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuth('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchAuth('register')">Create Account</button>
+    </div>
+
+    <div id="authError" class="auth-error"></div>
+
+    <!-- Login Form -->
+    <div id="loginForm">
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="loginEmail" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="••••••••" />
+      </div>
+      <button class="auth-btn" onclick="doLogin()">Sign In</button>
+      <div class="auth-divider">or continue with</div>
+      <div class="social-btns">
+        <button class="social-btn" onclick="doSocialLogin('Google')">🔵 Google</button>
+        <button class="social-btn" onclick="doSocialLogin('Apple')">🍎 Apple</button>
+      </div>
+      <p style="text-align:center;margin-top:14px;font-size:.75rem;color:var(--muted);">
+        Demo: any email + password works
+      </p>
+    </div>
+
+    <!-- Register Form -->
+    <div id="registerForm" style="display:none">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="regName" placeholder="Capt. John Smith" />
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="regEmail" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="regPass" placeholder="Min. 6 characters" />
+      </div>
+      <button class="auth-btn" onclick="doRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- MAIN APP                                    -->
+<!-- ═══════════════════════════════════════════ -->
+<div id="appScreen">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">⚓</div>
+    <div>
+      <h1>LaunchPoint</h1>
+      <small id="lastUpdated">SW Florida · live status</small>
+    </div>
+    <div class="header-right">
+      <button class="icon-btn" onclick="locateUser()" title="Find nearby ramps">📍</button>
+      <button class="icon-btn" onclick="toggleNotifDropdown()" title="Notifications" id="notifIconBtn">
+        🔔
+        <div class="badge" id="notifBadge">3</div>
+      </button>
+      <div class="avatar-btn" id="avatarBtn" onclick="switchTab('profile')">JD</div>
+    </div>
+  </header>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <div class="tab active" onclick="switchTab('map')" id="tab-map">
+      <span class="tab-icon">🗺️</span>Map
+    </div>
+    <div class="tab" onclick="switchTab('list')" id="tab-list">
+      <span class="tab-icon">📋</span>Ramps
+    </div>
+    <div class="tab" onclick="switchTab('favs')" id="tab-favs">
+      <span class="tab-icon">⭐</span>Favorites
+    </div>
+    <div class="tab" onclick="switchTab('notifs')" id="tab-notifs">
+      <span class="tab-icon">🔔</span>Alerts
+    </div>
+    <div class="tab" onclick="switchTab('profile')" id="tab-profile">
+      <span class="tab-icon">👤</span>Profile
+    </div>
+  </div>
+
+  <!-- ── MAP TAB ── -->
+  <div class="tab-content active" id="mapTab">
+    <div class="sidebar">
+      <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Search ramps, cities…" oninput="filterRamps()" />
+      </div>
+      <div class="sidebar-toolbar">
+        <button class="filter-btn active" data-filter="all" onclick="setFilter(this,'all')">All</button>
+        <button class="filter-btn" data-filter="open" onclick="setFilter(this,'open')">Open</button>
+        <button class="filter-btn" data-filter="busy" onclick="setFilter(this,'busy')">Busy</button>
+        <button class="filter-btn" data-filter="closed" onclick="setFilter(this,'closed')">Closed</button>
+        <select class="sort-select" id="sortSelect" onchange="filterRamps()">
+          <option value="distance">Distance</option>
+          <option value="wait">Wait Time</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+      <div class="ramp-list" id="rampList">
+        <div style="padding:20px;text-align:center;color:var(--muted);font-size:.82rem;">
+          Click 📍 to find ramps near you, or browse the map.
+        </div>
+      </div>
+    </div>
+
+    <div style="position:relative;flex:1;display:flex;">
+      <div id="map"></div>
+      <div class="legend">
+        <div class="legend-title">STATUS</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#22c55e;box-shadow:0 0 5px #22c55e"></div>Open</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#f59e0b;box-shadow:0 0 5px #f59e0b"></div>Busy</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#f97316;box-shadow:0 0 5px #f97316"></div>Very Busy</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#ef4444"></div>Closed</div>
+      </div>
+      <div class="detail-overlay" id="detailPanel">
+        <div class="detail-close" onclick="closeDetail()">← Back</div>
+        <div class="detail-body" id="detailBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── LIST TAB ── -->
+  <div class="tab-content" id="listTab">
+    <div class="list-header">
+      <div>
+        <h2>SW Florida Boat Ramps</h2>
+        <small id="listSubtitle">Loading ramps…</small>
+      </div>
+    </div>
+    <div class="list-grid" id="listGrid"></div>
+  </div>
+
+  <!-- ── FAVORITES TAB ── -->
+  <div class="tab-content" id="favsTab">
+    <div id="favsContent" style="padding:16px;"></div>
+  </div>
+
+  <!-- ── NOTIFICATIONS TAB ── -->
+  <div class="tab-content" id="notifsTab">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:.82rem;font-weight:600;">Recent Alerts</span>
+      <span style="font-size:.75rem;color:var(--accent);cursor:pointer;" onclick="markAllRead()">Mark all read</span>
+    </div>
+    <div id="notifList"></div>
+  </div>
+
+  <!-- ── PROFILE TAB ── -->
+  <div class="tab-content" id="profileTab">
+    <div class="profile-hero">
+      <div class="profile-avatar" id="profileAvatar">JD</div>
+      <div class="profile-info">
+        <h2 id="profileName">John Doe</h2>
+        <p id="profileEmail">john@example.com</p>
+        <div class="profile-stats">
+          <div class="profile-stat"><div class="val" id="statLaunches">47</div><div class="lbl">Launches</div></div>
+          <div class="profile-stat"><div class="val" id="statFavs">0</div><div class="lbl">Favorites</div></div>
+          <div class="profile-stat"><div class="val">SWFL</div><div class="lbl">Region</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Notifications</h3>
+      <div class="settings-item">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">🔔</span>
+          <div><div class="settings-item-label">Wait Time Alerts</div><div class="settings-item-sub">Get notified when wait exceeds 30 min</div></div>
+        </div>
+        <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="settings-item">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">🚨</span>
+          <div><div class="settings-item-label">Ramp Closures</div><div class="settings-item-sub">Instant alerts for emergency closures</div></div>
+        </div>
+        <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="settings-item">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">⛅</span>
+          <div><div class="settings-item-label">Weather Warnings</div><div class="settings-item-sub">Small craft advisories &amp; alerts</div></div>
+        </div>
+        <button class="toggle" onclick="this.classList.toggle('on')"></button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Preferences</h3>
+      <div class="settings-item" onclick="showToast('Default region saved')">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">📍</span>
+          <div><div class="settings-item-label">Home Region</div><div class="settings-item-sub">SW Florida (Naples / Fort Myers)</div></div>
+        </div>
+        <span class="settings-arrow">›</span>
+      </div>
+      <div class="settings-item" onclick="showToast('Boat type saved')">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">🚤</span>
+          <div><div class="settings-item-label">Boat Type</div><div class="settings-item-sub">Center Console · 22 ft</div></div>
+        </div>
+        <span class="settings-arrow">›</span>
+      </div>
+      <div class="settings-item">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">🔁</span>
+          <div><div class="settings-item-label">Auto-Refresh</div><div class="settings-item-sub">Update status every 5 minutes</div></div>
+        </div>
+        <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Account</h3>
+      <div class="settings-item" onclick="showToast('Feature coming soon')">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">✏️</span>
+          <div><div class="settings-item-label">Edit Profile</div></div>
+        </div>
+        <span class="settings-arrow">›</span>
+      </div>
+      <div class="settings-item" onclick="showToast('Feature coming soon')">
+        <div class="settings-item-left">
+          <span class="settings-item-icon">🔒</span>
+          <div><div class="settings-item-label">Change Password</div></div>
+        </div>
+        <span class="settings-arrow">›</span>
+      </div>
+    </div>
+
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ─────────────────────────────────
+// DATA – SW Florida Boat Ramps
+// ─────────────────────────────────
+const RAMPS = [
+  // Collier County
+  { id:1, name:"Bayview Park Boat Ramp", address:"2100 Bayview Dr, Naples, FL", county:"Collier", lat:26.1334, lng:-81.7898, lanes:4, parking:80, fee:"$10/launch", status:"busy", waitMin:22, occupancy:68, depth:"8 ft", amenities:["Restrooms","Parking","Fish Cleaning","Picnic Area"], hours:"5:00 AM – 10:00 PM", phone:"(239) 252-4000", notes:"One of Naples' busiest ramps. Gulf & Naples Bay access. Weekend lines are common." },
+  { id:2, name:"Caxambas Park Boat Ramp", address:"909 Collier Ct, Marco Island, FL", county:"Collier", lat:25.9108, lng:-81.7148, lanes:4, parking:100, fee:"$10/launch", status:"open", waitMin:8, occupancy:38, depth:"10 ft", amenities:["Restrooms","Parking","Fuel Dock","Fish Cleaning","Bait Shop"], hours:"5:00 AM – 10:00 PM", phone:"(239) 389-5003", notes:"Full-service facility on Marco Island. Deep water. Fuel on-site." },
+  { id:3, name:"Coconut Island Boat Ramp", address:"1001 Coconut Ave, Naples, FL", county:"Collier", lat:26.1488, lng:-81.8021, lanes:2, parking:40, fee:"Free", status:"open", waitMin:5, occupancy:25, depth:"6 ft", amenities:["Parking","Picnic Area"], hours:"Sunrise – Sunset", phone:"(239) 252-4000", notes:"Small community ramp in Gordon River area. Limited parking." },
+  { id:4, name:"Wiggins Pass State Park Ramp", address:"11100 Wiggins Pass Rd, Naples, FL", county:"Collier", lat:26.2685, lng:-81.8278, lanes:2, parking:50, fee:"$6/launch + park entry", status:"open", waitMin:12, occupancy:42, depth:"5 ft", amenities:["Restrooms","Parking","Picnic Area","Beach Access"], hours:"8:00 AM – Sundown", phone:"(239) 597-6196", notes:"State park ramp. Gulf access through Wiggins Pass. Beautiful area." },
+  { id:5, name:"Port of the Islands Marina Ramp", address:"25000 Tamiami Trail E, Naples, FL", county:"Collier", lat:25.9765, lng:-81.4288, lanes:2, parking:60, fee:"$15/launch", status:"vbusy", waitMin:38, occupancy:82, depth:"7 ft", amenities:["Restrooms","Parking","Fuel Dock","Marine Store","Restaurant"], hours:"6:00 AM – 9:00 PM", phone:"(239) 394-3101", notes:"Gateway to Everglades. Fuel, repairs, and full marina services." },
+  { id:6, name:"Collier-Seminole State Park Ramp", address:"20200 Tamiami Trail E, Naples, FL", county:"Collier", lat:25.9898, lng:-81.5421, lanes:1, parking:30, fee:"$5/launch + park entry", status:"open", waitMin:0, occupancy:15, depth:"5 ft", amenities:["Restrooms","Parking","Picnic Area"], hours:"8:00 AM – Sundown", phone:"(239) 394-3397", notes:"Remote Everglades access. Quiet, low traffic. Shallow water." },
+
+  // Lee County (Fort Myers / Cape Coral / Bonita Springs)
+  { id:7, name:"Cape Coral Yacht Club Ramp", address:"5819 Driftwood Pkwy, Cape Coral, FL", county:"Lee", lat:26.6323, lng:-81.9898, lanes:3, parking:75, fee:"$10/launch", status:"vbusy", waitMin:45, occupancy:90, depth:"8 ft", amenities:["Restrooms","Parking","Fish Cleaning","Picnic Area"], hours:"6:00 AM – 10:00 PM", phone:"(239) 574-0804", notes:"Extremely busy on weekends. Access to Caloosahatchee River & Gulf." },
+  { id:8, name:"Four Mile Cove Ecological Preserve", address:"1515 SE 23rd Ter, Cape Coral, FL", county:"Lee", lat:26.5898, lng:-81.9376, lanes:2, parking:50, fee:"Free", status:"open", waitMin:10, occupancy:35, depth:"6 ft", amenities:["Restrooms","Parking","Kayak Launch","Nature Trail"], hours:"7:00 AM – 7:00 PM", phone:"(239) 549-4606", notes:"Free ramp with kayak launch area. Nature preserve setting." },
+  { id:9, name:"Bunche Beach Ramp", address:"3590 Bunche Beach Rd, Fort Myers, FL", county:"Lee", lat:26.4987, lng:-81.9765, lanes:2, parking:60, fee:"Free", status:"busy", waitMin:18, occupancy:62, depth:"5 ft", amenities:["Restrooms","Parking","Beach Access"], hours:"Sunrise – Sunset", phone:"(239) 533-7275", notes:"Free county ramp. Access to San Carlos Bay & Estero Bay." },
+  { id:10, name:"Koreshan State Park Ramp", address:"3800 Corkscrew Rd, Estero, FL", county:"Lee", lat:26.4398, lng:-81.7876, lanes:2, parking:40, fee:"$5/launch + park entry", status:"open", waitMin:5, occupancy:20, depth:"6 ft", amenities:["Restrooms","Parking","Camping","Picnic Area"], hours:"8:00 AM – Sundown", phone:"(239) 992-0311", notes:"State park ramp on Estero River. Scenic, lower traffic." },
+  { id:11, name:"Lovers Key State Park Ramp", address:"8700 Estero Blvd, Fort Myers Beach, FL", county:"Lee", lat:26.3876, lng:-81.8765, lanes:2, parking:45, fee:"$6/launch + park entry", status:"busy", waitMin:25, occupancy:70, depth:"6 ft", amenities:["Restrooms","Parking","Beach Access","Kayak Rentals"], hours:"8:00 AM – Sundown", phone:"(239) 463-4588", notes:"Popular state park. Gulf & bay access. Fills up fast in season." },
+  { id:12, name:"Matanzas Pass Boat Ramp", address:"Bay Oaks Dr, Fort Myers Beach, FL", county:"Lee", lat:26.4432, lng:-81.9345, lanes:3, parking:80, fee:"$10/launch", status:"vbusy", waitMin:40, occupancy:88, depth:"8 ft", amenities:["Restrooms","Parking","Fish Cleaning","Nearby Restaurants"], hours:"5:00 AM – 11:00 PM", phone:"(239) 765-4100", notes:"Main ramp for Fort Myers Beach. High demand during peak season." },
+  { id:13, name:"Alva Boat Ramp", address:"21607 Pearl St, Alva, FL", county:"Lee", lat:26.7154, lng:-81.6087, lanes:2, parking:35, fee:"Free", status:"open", waitMin:0, occupancy:10, depth:"7 ft", amenities:["Parking","Picnic Area"], hours:"Always Open", phone:"(239) 533-7275", notes:"Rural Caloosahatchee River access. Very low traffic." },
+  { id:14, name:"Bonita Beach County Ramp", address:"27954 Hickory Blvd, Bonita Springs, FL", county:"Lee", lat:26.3421, lng:-81.8543, lanes:2, parking:55, fee:"$8/launch", status:"open", waitMin:14, occupancy:48, depth:"6 ft", amenities:["Restrooms","Parking","Beach Access"], hours:"6:00 AM – 10:00 PM", phone:"(239) 533-7275", notes:"Gulf access through Little Hickory Bay. Good for smaller boats." },
+  { id:15, name:"Hendry Creek Boat Ramp", address:"Hendry Creek Dr, Fort Myers, FL", county:"Lee", lat:26.4765, lng:-81.8234, lanes:1, parking:25, fee:"Free", status:"closed", waitMin:0, occupancy:0, depth:"4 ft", amenities:["Parking"], hours:"Closed – Maintenance", phone:"(239) 533-7275", notes:"Currently closed for scheduled maintenance. Reopen expected soon." },
+
+  // Charlotte County (Punta Gorda / Port Charlotte)
+  { id:16, name:"Laishley Park Marina Ramp", address:"100 Nesbit St, Punta Gorda, FL", county:"Charlotte", lat:26.9214, lng:-82.0543, lanes:3, parking:70, fee:"$10/launch", status:"open", waitMin:10, occupancy:40, depth:"9 ft", amenities:["Restrooms","Parking","Fish Cleaning","Marina Services","Restaurant"], hours:"6:00 AM – 10:00 PM", phone:"(941) 575-3350", notes:"Downtown Punta Gorda. Charlotte Harbor access. Well-maintained facility." },
+  { id:17, name:"Peace River Park Boat Ramp", address:"6800 US-17, Punta Gorda, FL", county:"Charlotte", lat:26.8987, lng:-81.9876, lanes:2, parking:50, fee:"Free", status:"open", waitMin:7, occupancy:30, depth:"6 ft", amenities:["Restrooms","Parking","Picnic Area","Playground"], hours:"Sunrise – Sunset", phone:"(941) 764-4360", notes:"Freshwater Peace River access. Good for fishing trips upstream." },
+  { id:18, name:"Port Charlotte Beach Complex Ramp", address:"4500 Harbor Blvd, Port Charlotte, FL", county:"Charlotte", lat:26.9843, lng:-82.0987, lanes:2, parking:60, fee:"Free", status:"busy", waitMin:20, occupancy:65, depth:"7 ft", amenities:["Restrooms","Parking","Beach","Picnic Area","Swimming"], hours:"7:00 AM – 9:00 PM", phone:"(941) 764-4360", notes:"Charlotte Harbor waterfront park. Popular family destination." },
+
+  // Sarasota County
+  { id:19, name:"Blackburn Point Boat Ramp", address:"2001 Blackburn Point Rd, Osprey, FL", county:"Sarasota", lat:27.1876, lng:-82.4765, lanes:3, parking:65, fee:"$10/launch", status:"open", waitMin:12, occupancy:44, depth:"8 ft", amenities:["Restrooms","Parking","Fish Cleaning"], hours:"6:00 AM – 10:00 PM", phone:"(941) 861-5000", notes:"ICW and Little Sarasota Bay access. Well-regarded local ramp." },
+  { id:20, name:"Ken Thompson Park Ramp", address:"1700 Ken Thompson Pkwy, Sarasota, FL", county:"Sarasota", lat:27.3376, lng:-82.5654, lanes:4, parking:100, fee:"$10/launch", status:"busy", waitMin:28, occupancy:74, depth:"9 ft", amenities:["Restrooms","Parking","Fish Cleaning","Nearby Marina"], hours:"5:00 AM – 11:00 PM", phone:"(941) 861-5000", notes:"Sarasota Bay access. Close to New Pass. Popular year-round." },
+];
+
+// ─────────────────────────────────
+// APP STATE
+// ─────────────────────────────────
+let currentUser = null;
+let userLat = null, userLng = null;
+let activeFilter = 'all';
+let selectedRamp = null;
+let favorites = JSON.parse(localStorage.getItem('lp_favorites') || '[]');
+let map, markers = {};
+
+// ─────────────────────────────────
+// AUTH
+// ─────────────────────────────────
+function switchAuth(mode) {
+  document.querySelectorAll('.auth-tab').forEach((t,i)=> t.classList.toggle('active', (mode==='login'?i===0:i===1)));
+  document.getElementById('loginForm').style.display  = mode==='login'    ? '' : 'none';
+  document.getElementById('registerForm').style.display = mode==='register' ? '' : 'none';
+  document.getElementById('authError').classList.remove('show');
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPass').value;
+  if (!email || !pass) { showAuthError('Please enter your email and password.'); return; }
+  if (!email.includes('@')) { showAuthError('Please enter a valid email address.'); return; }
+  if (pass.length < 4) { showAuthError('Password must be at least 4 characters.'); return; }
+  const name = email.split('@')[0].replace(/[._]/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  loginAs({ name, email });
+}
+
+function doRegister() {
+  const name  = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass  = document.getElementById('regPass').value;
+  if (!name)              { showAuthError('Please enter your name.'); return; }
+  if (!email.includes('@')){ showAuthError('Please enter a valid email address.'); return; }
+  if (pass.length < 6)    { showAuthError('Password must be at least 6 characters.'); return; }
+  loginAs({ name, email });
+}
+
+function doSocialLogin(provider) {
+  loginAs({ name: provider + ' User', email: provider.toLowerCase() + '@example.com' });
+}
+
+function loginAs(user) {
+  currentUser = user;
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appScreen').classList.add('show');
+  // Set avatar initials
+  const initials = user.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('avatarBtn').textContent = initials;
+  document.getElementById('profileAvatar').textContent = initials;
+  document.getElementById('profileName').textContent = user.name;
+  document.getElementById('profileEmail').textContent = user.email;
+  initApp();
+}
+
+function doLogout() {
+  document.getElementById('appScreen').classList.remove('show');
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('loginEmail').value = '';
+  document.getElementById('loginPass').value = '';
+  switchTab('map');
+}
+
+// ─────────────────────────────────
+// INIT APP
+// ─────────────────────────────────
+function initApp() {
+  initMap();
+  renderRampList();
+  renderListTab();
+  renderFavs();
+  renderNotifs();
+  updateLastUpdated();
+  setInterval(() => { simulateUpdates(); updateLastUpdated(); }, 30000);
+}
+
+// ─────────────────────────────────
+// MAP
+// ─────────────────────────────────
+function initMap() {
+  if (map) return;
+  map = L.map('map', { zoomControl: true }).setView([26.5, -81.9], 9);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap © CARTO', maxZoom: 19
+  }).addTo(map);
+
+  RAMPS.forEach(r => {
+    const color = statusColor(r.status);
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="width:14px;height:14px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 8px ${color};cursor:pointer;"></div>`,
+      iconSize: [14,14], iconAnchor: [7,7]
+    });
+    const m = L.marker([r.lat, r.lng], { icon }).addTo(map);
+    m.bindTooltip(`<b>${r.name}</b><br>${statusLabel(r.status)} · ${r.waitMin} min wait`, { direction:'top' });
+    m.on('click', () => openDetail(r));
+    markers[r.id] = m;
+  });
+}
+
+function statusColor(s) {
+  return s==='open' ? '#22c55e' : s==='busy' ? '#f59e0b' : s==='vbusy' ? '#f97316' : '#ef4444';
+}
+function statusLabel(s) {
+  return s==='open' ? 'Open' : s==='busy' ? 'Busy' : s==='vbusy' ? 'Very Busy' : 'Closed';
+}
+function statusClass(s) {
+  return s==='vbusy' ? 'vbusy' : s;
+}
+function waitColor(w) {
+  return w<=10 ? 'fill-green' : w<=25 ? 'fill-yellow' : w<=45 ? 'fill-orange' : 'fill-red';
+}
+function waitPct(w) {
+  return Math.min(100, Math.round((w/60)*100));
+}
+
+function locateUser() {
+  if (!navigator.geolocation) { showToast('Geolocation not supported'); return; }
+  showToast('Finding your location…');
+  navigator.geolocation.getCurrentPosition(pos => {
+    userLat = pos.coords.latitude;
+    userLng = pos.coords.longitude;
+    map.setView([userLat, userLng], 11);
+    L.marker([userLat, userLng], {
+      icon: L.divIcon({ className:'', html:'<div style="width:12px;height:12px;border-radius:50%;background:#0ea5e9;border:3px solid #fff;box-shadow:0 0 10px #0ea5e9;"></div>', iconSize:[12,12], iconAnchor:[6,6] })
+    }).addTo(map).bindTooltip('You are here');
+    renderRampList();
+    showToast('Showing ramps near you');
+  }, () => showToast('Location access denied'));
+}
+
+// ─────────────────────────────────
+// RAMP LIST (sidebar)
+// ─────────────────────────────────
+let currentFilterVal = 'all';
+
+function setFilter(btn, val) {
+  document.querySelectorAll('.filter-btn[data-filter]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilterVal = val;
+  filterRamps();
+}
+
+function filterRamps() {
+  const q = (document.getElementById('searchInput').value || '').toLowerCase();
+  const sort = document.getElementById('sortSelect').value;
+
+  let list = RAMPS.filter(r => {
+    const statusMatch = currentFilterVal==='all' || r.status===currentFilterVal || (currentFilterVal==='busy' && r.status==='vbusy');
+    const textMatch = !q || r.name.toLowerCase().includes(q) || r.address.toLowerCase().includes(q) || r.county.toLowerCase().includes(q);
+    return statusMatch && textMatch;
+  });
+
+  if (sort === 'distance' && userLat !== null) {
+    list.sort((a,b) => dist(a) - dist(b));
+  } else if (sort === 'wait') {
+    list.sort((a,b) => a.waitMin - b.waitMin);
+  } else if (sort === 'name') {
+    list.sort((a,b) => a.name.localeCompare(b.name));
+  }
+
+  renderRampList(list);
+}
+
+function dist(r) {
+  if (userLat===null) return 9999;
+  const dlat = r.lat - userLat, dlng = r.lng - userLng;
+  return Math.sqrt(dlat*dlat + dlng*dlng);
+}
+function distMi(r) {
+  const d = dist(r);
+  return (d * 69).toFixed(1);
+}
+
+function renderRampList(list) {
+  list = list || RAMPS;
+  const el = document.getElementById('rampList');
+  if (!list.length) { el.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:.82rem;">No ramps match your filters.</div>'; return; }
+  el.innerHTML = list.map(r => {
+    const isFav = favorites.includes(r.id);
+    const dStr = userLat !== null ? `<span class="distance-badge">${distMi(r)} mi</span>` : '';
+    return `
+    <div class="ramp-card${selectedRamp===r.id?' selected':''}${isFav?' favorited':''}" onclick="openDetail(RAMPS.find(x=>x.id===${r.id}))">
+      <div class="card-top">
+        <div class="status-dot ${statusClass(r.status)}"></div>
+        <div class="card-name">${r.name}
+          <div class="card-body">${r.county} County · ${r.address.split(',')[1]||''}</div>
+        </div>
+        ${dStr}
+      </div>
+      <div class="card-stats">
+        <div class="stat-chip"><span>Wait</span> ${r.status==='closed'?'Closed':`${r.waitMin} min`}</div>
+        <div class="stat-chip"><span>Lanes</span> ${r.lanes}</div>
+        <div class="stat-chip"><span>Parking</span> ${r.occupancy}%</div>
+        ${r.fee==='Free'?'<div class="stat-chip" style="color:var(--green)">Free</div>':''}
+      </div>
+      ${r.status!=='closed'?`<div class="wait-bar-wrap">
+        <div class="wait-bar-label"><span>Congestion</span><span>${r.occupancy}%</span></div>
+        <div class="wait-bar"><div class="wait-bar-fill ${waitColor(r.waitMin)}" style="width:${r.occupancy}%"></div></div>
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ─────────────────────────────────
+// DETAIL PANEL
+// ─────────────────────────────────
+function openDetail(r) {
+  selectedRamp = r.id;
+  renderRampList();
+  const isFav = favorites.includes(r.id);
+  const valClass = r.status==='open'?'green':r.status==='busy'?'yellow':r.status==='vbusy'?'orange':'red';
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-title">${r.name}</div>
+    <div class="detail-address">${r.address}</div>
+
+    <div class="detail-section">
+      <h3>Current Status</h3>
+      <div class="info-row"><span>Status</span><span class="info-val ${valClass}">${statusLabel(r.status)}</span></div>
+      <div class="info-row"><span>Wait Time</span><span class="info-val ${valClass}">${r.status==='closed'?'Closed':`~${r.waitMin} min`}</span></div>
+      <div class="info-row"><span>Lot Occupancy</span><span class="info-val">${r.status==='closed'?'—':`${r.occupancy}%`}</span></div>
+    </div>
+
+    <div class="detail-section">
+      <h3>Facility Info</h3>
+      <div class="info-row"><span>Launch Lanes</span><span class="info-val">${r.lanes}</span></div>
+      <div class="info-row"><span>Parking Spaces</span><span class="info-val">${r.parking}</span></div>
+      <div class="info-row"><span>Water Depth</span><span class="info-val">${r.depth}</span></div>
+      <div class="info-row"><span>Launch Fee</span><span class="info-val">${r.fee}</span></div>
+      <div class="info-row"><span>Hours</span><span class="info-val" style="text-align:right;max-width:55%">${r.hours}</span></div>
+      <div class="info-row"><span>Phone</span><span class="info-val">${r.phone}</span></div>
+    </div>
+
+    <div class="detail-section">
+      <h3>Amenities</h3>
+      <div class="amenity-tags">${r.amenities.map(a=>`<span class="amenity-tag">${a}</span>`).join('')}</div>
+    </div>
+
+    <div class="detail-section">
+      <h3>Notes</h3>
+      <p style="font-size:.78rem;color:var(--muted);line-height:1.5">${r.notes}</p>
+    </div>
+
+    <button class="directions-btn" onclick="openDirections(${r.id})">📍 Get Directions</button>
+    <button class="fav-btn${isFav?' active':''}" id="favBtn_${r.id}" onclick="toggleFav(${r.id})">
+      ${isFav?'★ Saved to Favorites':'☆ Save to Favorites'}
+    </button>
+  `;
+  document.getElementById('detailPanel').classList.add('open');
+  if (map) map.setView([r.lat, r.lng], 13);
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+  selectedRamp = null;
+  renderRampList();
+}
+
+function openDirections(id) {
+  const r = RAMPS.find(x=>x.id===id);
+  window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r.address)}`, '_blank');
+}
+
+// ─────────────────────────────────
+// LIST TAB
+// ─────────────────────────────────
+function renderListTab() {
+  const open   = RAMPS.filter(r=>r.status==='open').length;
+  const busy   = RAMPS.filter(r=>r.status==='busy'||r.status==='vbusy').length;
+  const closed = RAMPS.filter(r=>r.status==='closed').length;
+  document.getElementById('listSubtitle').textContent = `${RAMPS.length} ramps · ${open} open · ${busy} busy · ${closed} closed`;
+
+  document.getElementById('listGrid').innerHTML = RAMPS.map(r => {
+    const isFav = favorites.includes(r.id);
+    const wColor = r.status==='open'?'var(--green)':r.status==='busy'?'var(--yellow)':r.status==='vbusy'?'var(--orange)':'var(--red)';
+    return `
+    <div class="list-card" onclick="switchTab('map');setTimeout(()=>openDetail(RAMPS.find(x=>x.id===${r.id})),100)">
+      <div class="status-row">
+        <div class="status-dot ${statusClass(r.status)}"></div>
+        <span class="status-pill ${statusClass(r.status)}">${statusLabel(r.status)}</span>
+        ${isFav?'<span style="color:var(--yellow);margin-left:auto">★</span>':''}
+      </div>
+      <h3>${r.name}</h3>
+      <div class="sub">${r.county} County · ${r.fee}</div>
+      <div class="wait-big" style="color:${wColor}">
+        ${r.status==='closed'?'Closed':`${r.waitMin}`}
+        ${r.status!=='closed'?'<span>min wait</span>':''}
+      </div>
+      <div class="list-card-footer">
+        <span>🏊 ${r.depth} depth</span>
+        <span>🚤 ${r.lanes} lanes</span>
+        <span>🅿️ ${r.occupancy}%</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─────────────────────────────────
+// FAVORITES
+// ─────────────────────────────────
+function toggleFav(id) {
+  if (favorites.includes(id)) {
+    favorites = favorites.filter(f=>f!==id);
+    showToast('Removed from favorites');
+  } else {
+    favorites.push(id);
+    showToast('Saved to favorites!');
+  }
+  localStorage.setItem('lp_favorites', JSON.stringify(favorites));
+  document.getElementById('statFavs').textContent = favorites.length;
+  renderFavs();
+  // update button if visible
+  const btn = document.getElementById(`favBtn_${id}`);
+  if (btn) {
+    const isFav = favorites.includes(id);
+    btn.classList.toggle('active', isFav);
+    btn.textContent = isFav ? '★ Saved to Favorites' : '☆ Save to Favorites';
+  }
+}
+
+function renderFavs() {
+  document.getElementById('statFavs').textContent = favorites.length;
+  const el = document.getElementById('favsContent');
+  if (!favorites.length) {
+    el.innerHTML = `<div class="empty-state"><span class="icon">⭐</span><h3>No Favorites Yet</h3><p>Star a ramp from its detail page to save it here for quick access.</p></div>`;
+    return;
+  }
+  const favRamps = RAMPS.filter(r => favorites.includes(r.id));
+  el.innerHTML = `<h2 style="font-size:1rem;font-weight:700;margin-bottom:12px">Your Favorites (${favRamps.length})</h2>` +
+    favRamps.map(r => {
+      const wColor = r.status==='open'?'var(--green)':r.status==='busy'?'var(--yellow)':r.status==='vbusy'?'var(--orange)':'var(--red)';
+      return `
+      <div class="list-card" style="margin-bottom:10px" onclick="switchTab('map');setTimeout(()=>openDetail(RAMPS.find(x=>x.id===${r.id})),100)">
+        <div class="status-row">
+          <div class="status-dot ${statusClass(r.status)}"></div>
+          <span class="status-pill ${statusClass(r.status)}">${statusLabel(r.status)}</span>
+          <span style="color:var(--yellow);margin-left:auto">★</span>
+        </div>
+        <h3>${r.name}</h3>
+        <div class="sub">${r.county} County · ${r.address}</div>
+        <div class="wait-big" style="color:${wColor}">
+          ${r.status==='closed'?'Closed':`${r.waitMin}`}
+          ${r.status!=='closed'?'<span>min wait</span>':''}
+        </div>
+        <div class="list-card-footer">
+          <span>🏊 ${r.depth}</span>
+          <span>🚤 ${r.lanes} lanes</span>
+          <span>🅿️ ${r.parking} spaces</span>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+// ─────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────
+const NOTIFS = [
+  { id:1, icon:'🚨', title:'Cape Coral Yacht Club – Very Busy', desc:'Wait time now 45 min. Consider Matanzas Pass as an alternative.', time:'2 min ago', unread:true },
+  { id:2, icon:'✅', title:'Caxambas Park – Back Open', desc:'Ramp reopened after brief maintenance. Wait time is 8 min.', time:'18 min ago', unread:true },
+  { id:3, icon:'⛅', title:'Small Craft Advisory – Lee County', desc:'Winds 15–20 kts with gusts to 30 kts. Exercise caution on open water.', time:'1 hr ago', unread:true },
+  { id:4, icon:'🔔', title:'Bayview Park – Wait Time Update', desc:'Wait time increased to 22 min. Parking lot at 68% capacity.', time:'2 hr ago', unread:false },
+  { id:5, icon:'🔒', title:'Hendry Creek Ramp – Closed', desc:'Closed for scheduled maintenance. Estimated reopening: next week.', time:'Yesterday', unread:false },
+  { id:6, icon:'🌅', title:'Weekend Forecast – High Traffic Expected', desc:'Sunny skies Saturday–Sunday. All SWFL ramps expected to be busy by 7 AM.', time:'Yesterday', unread:false },
+];
+
+let unreadNotifs = NOTIFS.filter(n=>n.unread).length;
+
+function renderNotifs() {
+  document.getElementById('notifList').innerHTML = NOTIFS.map(n => `
+    <div class="notif-item${n.unread?' unread':''}" onclick="markRead(${n.id})">
+      <div class="notif-icon">${n.icon}</div>
+      <div class="notif-body">
+        <div class="notif-title">${n.title}</div>
+        <div class="notif-desc">${n.desc}</div>
+        <div class="notif-time">${n.time}</div>
+      </div>
+      ${n.unread?'<div class="notif-dot"></div>':''}
+    </div>`).join('');
+  document.getElementById('notifBadge').textContent = unreadNotifs;
+  document.getElementById('notifBadge').style.display = unreadNotifs > 0 ? 'flex' : 'none';
+}
+
+function markRead(id) {
+  const n = NOTIFS.find(x=>x.id===id);
+  if (n && n.unread) { n.unread = false; unreadNotifs = Math.max(0, unreadNotifs-1); renderNotifs(); }
+}
+
+function markAllRead() {
+  NOTIFS.forEach(n=>n.unread=false);
+  unreadNotifs = 0;
+  renderNotifs();
+  showToast('All notifications marked as read');
+}
+
+// ─────────────────────────────────
+// TABS
+// ─────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  document.getElementById(`${name}Tab`).classList.add('active');
+  if (name === 'favs') renderFavs();
+  if (name === 'map' && map) setTimeout(()=> map.invalidateSize(), 50);
+}
+
+// ─────────────────────────────────
+// SIMULATE LIVE UPDATES
+// ─────────────────────────────────
+function simulateUpdates() {
+  RAMPS.forEach(r => {
+    if (r.status === 'closed') return;
+    const delta = Math.round((Math.random()-0.5)*6);
+    r.waitMin = Math.max(0, r.waitMin + delta);
+    r.occupancy = Math.min(100, Math.max(0, r.occupancy + Math.round((Math.random()-0.5)*8)));
+    if (r.waitMin > 45) r.status = 'vbusy';
+    else if (r.waitMin > 20) r.status = 'busy';
+    else r.status = 'open';
+    // Update marker color
+    if (markers[r.id]) {
+      const color = statusColor(r.status);
+      markers[r.id].setIcon(L.divIcon({
+        className:'',
+        html:`<div style="width:14px;height:14px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 8px ${color};cursor:pointer;"></div>`,
+        iconSize:[14,14], iconAnchor:[7,7]
+      }));
+    }
+  });
+  filterRamps();
+  renderListTab();
+  if (document.getElementById('favsTab').classList.contains('active')) renderFavs();
+}
+
+function updateLastUpdated() {
+  const now = new Date();
+  document.getElementById('lastUpdated').textContent =
+    `SWFL · Updated ${now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;
+}
+
+// ─────────────────────────────────
+// TOAST
+// ─────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// Close dropdowns on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('#notifIconBtn')) {
+    document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('show'));
+  }
+});
+
+// Initial render
+filterRamps();
+</script>
+</body>
+</html>
